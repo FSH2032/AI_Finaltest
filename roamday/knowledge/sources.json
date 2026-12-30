@@ -1,0 +1,50 @@
+[
+  {
+    "sourceId": "lgd-ticket",
+    "file": "sources/lgd-ticket.md",
+    "title": "刘公岛景区相关票价信息",
+    "publisher": "威海市旅游码头有限责任公司",
+    "publishDate": "2026-04-20",
+    "acquiredAt": "2026-12-30",
+    "sourceRef": "https://qsyxxgk.weihai.gov.cn/art/2026/4/20/art_85585_2871057.html",
+    "spots": ["刘公岛"],
+    "verified": true,
+    "active": true
+  },
+  {
+    "sourceId": "lgd-transport",
+    "file": "sources/lgd-transport.md",
+    "title": "交通",
+    "publisher": "刘公岛网站",
+    "publishDate": null,
+    "acquiredAt": "2026-12-30",
+    "sourceRef": "https://www.liugongdao.com.cn/index.php?m=content&c=index&a=show&catid=90&id=5826",
+    "spots": ["刘公岛"],
+    "verified": true,
+    "active": true
+  },
+  {
+    "sourceId": "hxc-notice",
+    "file": "sources/hxc-notice.md",
+    "title": "游客须知",
+    "publisher": "华夏文化旅游集团股份有限公司",
+    "publishDate": null,
+    "acquiredAt": "2026-12-30",
+    "sourceRef": "http://xn--xkru7kv5ldha.com/about/?66.html",
+    "spots": ["威海华夏城"],
+    "verified": true,
+    "active": true
+  },
+  {
+    "sourceId": "hxc-transport",
+    "file": "sources/hxc-transport.md",
+    "title": "交通指南",
+    "publisher": "华夏文化旅游集团股份有限公司",
+    "publishDate": null,
+    "acquiredAt": "2026-12-30",
+    "sourceRef": "http://xn--xkru7kv5ldha.com/about/?65.html",
+    "spots": ["威海华夏城"],
+    "verified": true,
+    "active": true
+  }
+]
