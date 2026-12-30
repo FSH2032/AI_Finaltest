@@ -1,0 +1,132 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="新建行程" active="new">
+	<div class="breadcrumb"><a href="/trips">行程列表</a> / 新建行程</div>
+	<div class="page-head">
+		<div>
+			<h1>新建行程</h1>
+			<p class="subtitle">先确定行程名称、出行日期与总预算，创建后即可添加按天行程项。</p>
+		</div>
+	</div>
+
+	<div class="alert alert-error" id="form-alert" role="alert" hidden></div>
+
+	<form class="card form-card" id="trip-form" novalidate>
+		<div class="form-grid">
+			<div class="form-field full">
+				<label for="title">行程标题<span class="required">*</span></label>
+				<input id="title" name="title" type="text" maxlength="80" placeholder="例如：威海三日海滨漫游" autocomplete="off" required />
+				<span class="form-hint">1–80 个字。</span>
+				<span class="form-error" data-error-for="title"></span>
+			</div>
+			<div class="form-field">
+				<label for="start_date">开始日期<span class="required">*</span></label>
+				<input id="start_date" name="start_date" type="date" required />
+				<span class="form-error" data-error-for="start_date"></span>
+			</div>
+			<div class="form-field">
+				<label for="end_date">结束日期<span class="required">*</span></label>
+				<input id="end_date" name="end_date" type="date" required />
+				<span class="form-hint">结束日期不能早于开始日期。</span>
+				<span class="form-error" data-error-for="end_date"></span>
+			</div>
+			<div class="form-field">
+				<label for="budget_yuan">行程预算（元）<span class="required">*</span></label>
+				<input id="budget_yuan" name="budget_yuan" type="number" min="0" step="0.01" placeholder="0.00" required />
+				<span class="form-hint">非负金额，最多两位小数，服务端以整数分保存。</span>
+				<span class="form-error" data-error-for="budget_cents"></span>
+			</div>
+		</div>
+		<p class="muted" style="margin-top: 14px;">提示：这里填写的是您自己规划的预算，不是景区官方门票价格。</p>
+		<div class="form-actions">
+			<a class="btn btn-secondary" href="/trips">取消</a>
+			<button class="btn btn-primary" type="submit" id="submit-btn">创建行程</button>
+		</div>
+	</form>
+</Layout>
+
+<script>
+	import { yuanToCents } from '../../lib/format';
+
+	const form = document.getElementById('trip-form') as HTMLFormElement;
+	const alertBox = document.getElementById('form-alert') as HTMLDivElement;
+	const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement;
+
+	function clearErrors() {
+		alertBox.hidden = true;
+		alertBox.textContent = '';
+		document.querySelectorAll<HTMLElement>('[data-error-for]').forEach((el) => {
+			el.textContent = '';
+		});
+	}
+
+	function showError(message: string, field?: string) {
+		alertBox.textContent = message;
+		alertBox.hidden = false;
+		if (field) {
+			const target = document.querySelector<HTMLElement>(`[data-error-for="${field}"]`);
+			if (target) target.textContent = message;
+		}
+	}
+
+	form.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		clearErrors();
+
+		const title = (form.querySelector('#title') as HTMLInputElement).value.trim();
+		const startDate = (form.querySelector('#start_date') as HTMLInputElement).value;
+		const endDate = (form.querySelector('#end_date') as HTMLInputElement).value;
+		const budgetRaw = (form.querySelector('#budget_yuan') as HTMLInputElement).value;
+
+		if (!title) {
+			showError('行程标题不能为空', 'title');
+			return;
+		}
+		if (!startDate) {
+			showError('请选择开始日期', 'start_date');
+			return;
+		}
+		if (!endDate) {
+			showError('请选择结束日期', 'end_date');
+			return;
+		}
+		if (startDate > endDate) {
+			showError('开始日期不能晚于结束日期', 'end_date');
+			return;
+		}
+		const budgetCents = yuanToCents(budgetRaw);
+		if (budgetCents === null) {
+			showError('预算必须为非负金额，最多两位小数', 'budget_cents');
+			return;
+		}
+
+		submitBtn.disabled = true;
+		submitBtn.textContent = '创建中…';
+		try {
+			const response = await fetch('/api/trips', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					title,
+					start_date: startDate,
+					end_date: endDate,
+					budget_cents: budgetCents,
+				}),
+			});
+			const result = await response.json();
+			if (!response.ok || !result.ok) {
+				const err = result?.error;
+				showError(err?.message ?? '创建失败，请稍后重试', err?.field);
+				return;
+			}
+			window.location.href = `/trips/${result.data.trip.id}?created=1`;
+		} catch {
+			showError('网络异常，无法连接服务器，请稍后重试');
+		} finally {
+			submitBtn.disabled = false;
+			submitBtn.textContent = '创建行程';
+		}
+	});
+</script>

@@ -1,0 +1,60 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { ATTRACTIONS } from '../lib/constants';
+---
+
+<Layout title="首页" active="home">
+	<section class="hero">
+		<div class="hero-main">
+			<p class="hero-eyebrow">Weihai Trip Planner</p>
+			<h1>漫游日记（威海）</h1>
+			<p>
+				把威海的旅程按天写进一本清晰的时间线：安排景点与时段、记录每一笔自填预算，
+				让出发前的计划与路上的花费一目了然。
+			</p>
+			<div class="hero-actions">
+				<a class="btn btn-primary" href="/trips/new">开始新建行程</a>
+				<a class="btn btn-secondary" href="/trips">查看我的行程</a>
+			</div>
+		</div>
+		<div class="hero-side">
+			<a class="entry-card" href="/trips">
+				<div>
+					<h2>行程列表</h2>
+					<p>查看所有已保存的威海行程，掌握日期、行程项数量与费用合计。</p>
+				</div>
+				<span class="arrow">进入行程列表 →</span>
+			</a>
+			<a class="entry-card" href="/trips/new">
+				<div>
+					<h2>新建行程</h2>
+					<p>填写标题、出行日期与预算，创建后即可按天添加行程项。</p>
+				</div>
+				<span class="arrow">创建新行程 →</span>
+			</a>
+		</div>
+	</section>
+
+	<section class="card">
+		<div class="section-title">
+			<h2>为威海之旅而设计</h2>
+		</div>
+		<div class="feature-grid">
+			<div class="feature">
+				<h3>按天时间线</h3>
+				<p>行程详情按出行日期逐天展开，上午、下午与夜间的安排清晰可见，没有安排的日子也会明确提示。</p>
+			</div>
+			<div class="feature">
+				<h3>预算与费用合计</h3>
+				<p>行程预算与各行程项的自填费用分别记录；费用合计由服务端统一计算，金额一律以整数分保存。</p>
+			</div>
+			<div class="feature">
+				<h3>常用景点标签</h3>
+				<p>行程项可关联指定景点，也可以留空表示其他安排，方便快速识别每天的游玩重点。</p>
+			</div>
+		</div>
+		<div class="attraction-list">
+			{ATTRACTIONS.map((item) => <span class="badge badge-sea">{item.name}</span>)}
+		</div>
+	</section>
+</Layout>

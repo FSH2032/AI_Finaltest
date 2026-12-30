@@ -1,0 +1,26 @@
+{
+  "name": "roamday-weihai",
+  "type": "module",
+  "version": "0.0.1",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "setup": "node scripts/setup.mjs",
+    "db:check": "node scripts/db-check.mjs",
+    "kb:ingest": "node --env-file-if-exists=.env scripts/kb-ingest.ts",
+    "kb:check": "node --env-file-if-exists=.env scripts/kb-check.ts",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.2.3",
+    "astro": "^7.5.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12"
+  }
+}

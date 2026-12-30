@@ -1,0 +1,218 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { centsToYuanInput } from '../../../lib/format';
+import { findTripDetail, parseId } from '../../../lib/trips';
+
+const id = parseId(Astro.params.id);
+const detail = id === null ? null : findTripDetail(id);
+if (!detail) {
+	Astro.response.status = 404;
+}
+---
+
+<Layout title={detail ? `编辑 · ${detail.title}` : '行程不存在'} active="trips">
+	{
+		!detail ? (
+			<div class="not-found card">
+				<h1>行程不存在</h1>
+				<p class="subtitle" style="margin: 10px 0 20px;">没有找到对应的行程，可能已被删除或链接有误。</p>
+				<a class="btn btn-primary" href="/trips">返回行程列表</a>
+			</div>
+		) : (
+			<>
+				<div class="breadcrumb">
+					<a href="/trips">行程列表</a> / <a href={`/trips/${detail.id}`}>{detail.title}</a> / 编辑
+				</div>
+				<div class="page-head">
+					<div>
+						<h1>编辑行程</h1>
+						<p class="subtitle">修改标题、日期或预算；删除行程会同时删除其下全部 {detail.item_count} 个行程项。</p>
+					</div>
+					<div class="head-actions">
+						<a class="btn btn-secondary" href={`/trips/${detail.id}`}>返回详情</a>
+					</div>
+				</div>
+
+				<div class="alert alert-error" id="form-alert" role="alert" hidden></div>
+
+				<form class="card form-card" id="edit-form" novalidate>
+					<div class="form-grid">
+						<div class="form-field full">
+							<label for="title">行程标题<span class="required">*</span></label>
+							<input id="title" name="title" type="text" maxlength="80" value={detail.title} required />
+							<span class="form-hint">1–80 个字。</span>
+							<span class="form-error" data-error-for="title"></span>
+						</div>
+						<div class="form-field">
+							<label for="start_date">开始日期<span class="required">*</span></label>
+							<input id="start_date" name="start_date" type="date" value={detail.start_date} required />
+							<span class="form-error" data-error-for="start_date"></span>
+						</div>
+						<div class="form-field">
+							<label for="end_date">结束日期<span class="required">*</span></label>
+							<input id="end_date" name="end_date" type="date" value={detail.end_date} required />
+							<span class="form-hint">结束日期不能早于开始日期。</span>
+							<span class="form-error" data-error-for="end_date"></span>
+						</div>
+						<div class="form-field">
+							<label for="budget_yuan">行程预算（元）<span class="required">*</span></label>
+							<input id="budget_yuan" name="budget_yuan" type="number" min="0" step="0.01" value={centsToYuanInput(detail.budget_cents)} required />
+							<span class="form-hint">非负金额，最多两位小数，服务端以整数分保存。</span>
+							<span class="form-error" data-error-for="budget_cents"></span>
+						</div>
+					</div>
+					<p class="muted" style="margin-top: 14px;">提示：预算与费用均为您自行填写，不代表景区官方门票价格。</p>
+					<div class="form-actions">
+						<a class="btn btn-secondary" href={`/trips/${detail.id}`}>取消</a>
+						<button class="btn btn-primary" type="submit" id="submit-btn">保存修改</button>
+					</div>
+				</form>
+
+				<section class="card danger-zone" style="margin-top: 22px;">
+					<h2>删除行程</h2>
+					<p>
+						删除后，该行程及其全部 {detail.item_count} 个行程项将被永久删除，无法恢复。请谨慎操作。
+					</p>
+					<button class="btn btn-danger-outline" type="button" id="delete-open">删除行程</button>
+					<div class="confirm-box" id="delete-confirm" hidden>
+						<p>确认删除「{detail.title}」及其中全部 {detail.item_count} 个行程项吗？此操作不可恢复。</p>
+						<div class="confirm-actions">
+							<button class="btn btn-danger" type="button" id="delete-confirm-btn">确认删除</button>
+							<button class="btn btn-secondary" type="button" id="delete-cancel-btn">取消</button>
+						</div>
+					</div>
+				</section>
+			</>
+		)
+	}
+</Layout>
+
+<script>
+	import { yuanToCents } from '../../../lib/format';
+
+	const form = document.getElementById('edit-form') as HTMLFormElement | null;
+
+	function tripIdFromPath(): string {
+		const match = window.location.pathname.match(/^\/trips\/(\d+)/);
+		return match ? match[1] : '';
+	}
+
+	const alertBox = document.getElementById('form-alert') as HTMLDivElement | null;
+
+	function clearErrors() {
+		if (alertBox) {
+			alertBox.hidden = true;
+			alertBox.textContent = '';
+		}
+		document.querySelectorAll<HTMLElement>('[data-error-for]').forEach((el) => {
+			el.textContent = '';
+		});
+	}
+
+	function showError(message: string, field?: string) {
+		if (!alertBox) return;
+		alertBox.textContent = message;
+		alertBox.hidden = false;
+		if (field) {
+			const target = document.querySelector<HTMLElement>(`[data-error-for="${field}"]`);
+			if (target) target.textContent = message;
+		}
+		alertBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+	}
+
+	form?.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		clearErrors();
+		const data = new FormData(form);
+		const title = String(data.get('title') ?? '').trim();
+		const startDate = String(data.get('start_date') ?? '');
+		const endDate = String(data.get('end_date') ?? '');
+		const budgetRaw = String(data.get('budget_yuan') ?? '');
+
+		if (!title) {
+			showError('行程标题不能为空', 'title');
+			return;
+		}
+		if (!startDate) {
+			showError('请选择开始日期', 'start_date');
+			return;
+		}
+		if (!endDate) {
+			showError('请选择结束日期', 'end_date');
+			return;
+		}
+		if (startDate > endDate) {
+			showError('开始日期不能晚于结束日期', 'end_date');
+			return;
+		}
+		const budgetCents = yuanToCents(budgetRaw);
+		if (budgetCents === null) {
+			showError('预算必须为非负金额，最多两位小数', 'budget_cents');
+			return;
+		}
+
+		const submitBtn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+		submitBtn.disabled = true;
+		submitBtn.textContent = '保存中…';
+		try {
+			const response = await fetch(`/api/trips/${tripIdFromPath()}`, {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					title,
+					start_date: startDate,
+					end_date: endDate,
+					budget_cents: budgetCents,
+				}),
+			});
+			const result = await response.json();
+			if (!response.ok || !result.ok) {
+				showError(result?.error?.message ?? '保存失败，请稍后重试', result?.error?.field);
+				return;
+			}
+			window.location.href = `/trips/${tripIdFromPath()}?updated=1`;
+		} catch {
+			showError('网络异常，无法连接服务器，请稍后重试');
+		} finally {
+			submitBtn.disabled = false;
+			submitBtn.textContent = '保存修改';
+		}
+	});
+
+	// 删除行程：必须先确认
+	const openBtn = document.getElementById('delete-open');
+	const confirmBox = document.getElementById('delete-confirm');
+	const confirmBtn = document.getElementById('delete-confirm-btn') as HTMLButtonElement | null;
+	const cancelBtn = document.getElementById('delete-cancel-btn');
+
+	openBtn?.addEventListener('click', () => {
+		if (confirmBox) confirmBox.hidden = false;
+		openBtn.setAttribute('hidden', '');
+	});
+
+	cancelBtn?.addEventListener('click', () => {
+		if (confirmBox) confirmBox.hidden = true;
+		openBtn?.removeAttribute('hidden');
+	});
+
+	confirmBtn?.addEventListener('click', async () => {
+		clearErrors();
+		confirmBtn.disabled = true;
+		confirmBtn.textContent = '删除中…';
+		try {
+			const response = await fetch(`/api/trips/${tripIdFromPath()}`, { method: 'DELETE' });
+			const result = await response.json();
+			if (!response.ok || !result.ok) {
+				showError(result?.error?.message ?? '删除失败，请稍后重试');
+				confirmBtn.disabled = false;
+				confirmBtn.textContent = '确认删除';
+				return;
+			}
+			window.location.href = '/trips?deleted=1';
+		} catch {
+			showError('网络异常，无法连接服务器，请稍后重试');
+			confirmBtn.disabled = false;
+			confirmBtn.textContent = '确认删除';
+		}
+	});
+</script>

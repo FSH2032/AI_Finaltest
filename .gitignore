@@ -1,0 +1,24 @@
+# 提交物与本地审计资料（不进仓库）
+_submission/
+独立复现与作业对标报告.md
+.screenshots/
+evidence-inbox/
+
+# 依赖与构建产物
+node_modules/
+dist/
+.astro/
+*.tsbuildinfo
+
+# 运行期数据与本地环境
+data/
+*.db
+*.db-*
+.env
+.env.*
+!.env.example
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/

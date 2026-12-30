@@ -1,0 +1,546 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { ATTRACTIONS, attractionName } from '../../../lib/constants';
+import { buildDayList, centsToYuanInput, countDays, formatCents } from '../../../lib/format';
+import { findTripDetail, parseId } from '../../../lib/trips';
+import type { ItineraryItem } from '../../../lib/types';
+
+const id = parseId(Astro.params.id);
+const detail = id === null ? null : findTripDetail(id);
+if (!detail) {
+	Astro.response.status = 404;
+}
+
+const query = Astro.url.searchParams;
+
+let days: {
+	date: string;
+	index: number;
+	weekday: string;
+	label: string;
+	items: ItineraryItem[];
+}[] = [];
+let outsideItems: ItineraryItem[] = [];
+let dayOptions: string[] = [];
+
+if (detail) {
+	const baseDays = buildDayList(detail.start_date, detail.end_date);
+	dayOptions = baseDays.map((d) => d.date);
+	const byDay = new Map<string, ItineraryItem[]>();
+	for (const item of detail.items) {
+		const list = byDay.get(item.day_date) ?? [];
+		list.push(item);
+		byDay.set(item.day_date, list);
+	}
+	days = baseDays.map((day) => ({
+		...day,
+		items: byDay.get(day.date) ?? [],
+	}));
+	outsideItems = detail.items.filter(
+		(item) => item.day_date < detail.start_date || item.day_date > detail.end_date,
+	);
+}
+
+function timeRange(item: ItineraryItem): string {
+	if (item.start_time && item.end_time) return `${item.start_time}–${item.end_time}`;
+	if (item.start_time) return `${item.start_time} 起`;
+	if (item.end_time) return `至 ${item.end_time}`;
+	return '时间待定';
+}
+---
+
+<Layout title={detail ? detail.title : '行程不存在'} active="trips">
+	{
+		!detail ? (
+			<div class="not-found card">
+				<h1>行程不存在</h1>
+				<p class="subtitle" style="margin: 10px 0 20px;">没有找到对应的行程，可能已被删除或链接有误。</p>
+				<a class="btn btn-primary" href="/trips">返回行程列表</a>
+			</div>
+		) : (
+			<>
+				<div class="breadcrumb">
+					<a href="/trips">行程列表</a> / {detail.title}
+				</div>
+				<div class="page-head">
+					<div>
+						<h1>{detail.title}</h1>
+						<p class="subtitle">
+							{detail.start_date} → {detail.end_date} · 共 {countDays(detail.start_date, detail.end_date)} 天
+						</p>
+					</div>
+					<div class="head-actions">
+						<a class="btn btn-secondary" href="/trips">返回列表</a>
+						<a class="btn btn-primary" href={`/trips/${detail.id}/edit`}>编辑行程</a>
+					</div>
+				</div>
+
+				{query.get('created') === '1' && (
+					<div class="alert alert-success" role="status">行程创建成功，现在可以按天添加行程项了。</div>
+				)}
+				{query.get('updated') === '1' && (
+					<div class="alert alert-success" role="status">行程信息已保存。</div>
+				)}
+				{query.get('item_created') === '1' && (
+					<div class="alert alert-success" role="status">行程项已添加。</div>
+				)}
+				{query.get('item_updated') === '1' && (
+					<div class="alert alert-success" role="status">行程项已更新。</div>
+				)}
+				{query.get('item_deleted') === '1' && (
+					<div class="alert alert-success" role="status">行程项已删除。</div>
+				)}
+				<div class="alert alert-error" id="item-alert" role="alert" hidden></div>
+
+				<div class="summary-grid">
+					<div class="summary-item">
+						<span class="label">行程预算（自填）</span>
+						<span class="value">{formatCents(detail.budget_cents)}</span>
+						<span class="hint">非官方门票价</span>
+					</div>
+					<div class="summary-item">
+						<span class="label">费用合计</span>
+						<span class="value">{formatCents(detail.total_cost_cents)}</span>
+						<span class="hint">由服务端按行程项汇总</span>
+					</div>
+					<div class="summary-item">
+						<span class="label">行程项数量</span>
+						<span class="value">{detail.item_count} 项</span>
+						<span class="hint">按天排列</span>
+					</div>
+					<div class="summary-item">
+						<span class="label">行程天数</span>
+						<span class="value">{countDays(detail.start_date, detail.end_date)} 天</span>
+						<span class="hint">{dayOptions[0]} 至 {dayOptions[dayOptions.length - 1]}</span>
+					</div>
+				</div>
+
+				<section class="timeline" aria-label="按天时间线">
+					{days.map((day) => (
+						<div class="day-card">
+							<div class="day-head">
+								<h3>
+									{day.label}
+									<span class="day-date">{day.date} · {day.weekday}</span>
+								</h3>
+								<span class="badge badge-neutral">{day.items.length} 项</span>
+							</div>
+							{day.items.length === 0 ? (
+								<div class="day-empty">这一天还没有安排，可以在下方添加行程项。</div>
+							) : (
+								<ul class="day-items">
+									{day.items.map((item) => (
+										<li class="item-row" data-item-id={item.id}>
+											<div class="item-time">
+												{timeRange(item)}
+											</div>
+											<div class="item-main">
+												<div class="item-title-line">
+													<span class="item-title">{item.title}</span>
+													<span class={`badge ${item.attraction_id ? 'badge-sea' : 'badge-neutral'}`}>
+														{attractionName(item.attraction_id)}
+													</span>
+												</div>
+												{item.note && <p class="item-note">{item.note}</p>}
+											</div>
+											<div class="item-side">
+												<div class="item-cost">
+													{formatCents(item.cost_cents)}
+													<span class="cost-hint">自填费用</span>
+												</div>
+												<div class="item-actions">
+													{item.attraction_id && (
+														<button class="btn btn-secondary btn-sm" type="button" data-action="qa-toggle" data-item-id={item.id}>问漫游向导</button>
+													)}
+													<button class="btn btn-secondary btn-sm" type="button" data-action="edit-toggle" data-item-id={item.id}>编辑</button>
+													<button class="btn btn-danger-outline btn-sm" type="button" data-action="delete-request" data-item-id={item.id}>删除</button>
+												</div>
+												<div class="confirm-inline" data-confirm-for={item.id} hidden>
+													<span>确认删除该行程项？</span>
+													<button class="btn btn-danger btn-sm" type="button" data-action="delete-confirm" data-item-id={item.id}>确认删除</button>
+													<button class="btn btn-ghost btn-sm" type="button" data-action="delete-cancel" data-item-id={item.id}>取消</button>
+												</div>
+											</div>
+											{item.attraction_id && detail && (
+												<div
+													class="qa-panel"
+													data-qa-panel={item.id}
+													data-trip-id={detail.id}
+													data-item-id={item.id}
+													hidden
+												>
+													<div class="qa-panel-head">
+														<strong>问漫游向导</strong>
+														<span class="muted">仅依据已核验资料回答景区政策</span>
+													</div>
+													<div class="qa-scene">
+														当前景点：<strong>{attractionName(item.attraction_id)}</strong>
+														<span class="qa-scene-sep">·</span>
+														行程日期：<span>{item.day_date}</span>
+													</div>
+													<form class="qa-form" data-qa-form novalidate>
+														<label class="sr-only" for={`qa-question-${item.id}`}>输入你的问题</label>
+														<textarea
+															id={`qa-question-${item.id}`}
+															name="question"
+															rows="2"
+															maxlength="300"
+															placeholder="例如：门票价格是多少？哪些人可以免票？"
+														></textarea>
+														<button class="btn btn-primary btn-sm" type="submit" data-qa-submit>提交问题</button>
+													</form>
+													<div class="qa-status" data-qa-status role="status" hidden></div>
+													<div class="qa-result" data-qa-result aria-live="polite"></div>
+												</div>
+											)}
+										</li>
+									))}
+								</ul>
+							)}
+							{day.items.map((item) => {
+								const options = dayOptions.includes(item.day_date)
+									? dayOptions
+									: [...dayOptions, item.day_date].sort();
+								return (
+									<div class="item-edit-panel" data-edit-panel={item.id} hidden>
+										<form class="item-edit-form" data-item-id={item.id} novalidate>
+											<div class="form-grid">
+												<div class="form-field">
+													<label>日期<span class="required">*</span></label>
+													<select name="day_date">
+														{options.map((date) => (
+															<option value={date} selected={date === item.day_date}>{date}</option>
+														))}
+													</select>
+												</div>
+												<div class="form-field">
+													<label>开始时间</label>
+													<input name="start_time" type="time" value={item.start_time ?? ''} />
+												</div>
+												<div class="form-field">
+													<label>结束时间</label>
+													<input name="end_time" type="time" value={item.end_time ?? ''} />
+												</div>
+												<div class="form-field">
+													<label>景点</label>
+													<select name="attraction_id">
+														<option value="" selected={!item.attraction_id}>未指定景点</option>
+														{ATTRACTIONS.map((a) => (
+															<option value={a.id} selected={item.attraction_id === a.id}>{a.name}</option>
+														))}
+													</select>
+												</div>
+												<div class="form-field">
+													<label>标题<span class="required">*</span></label>
+													<input name="title" type="text" maxlength="80" value={item.title} required />
+												</div>
+												<div class="form-field">
+													<label>费用（元）</label>
+													<input name="cost_yuan" type="number" min="0" step="0.01" value={centsToYuanInput(item.cost_cents)} />
+												</div>
+												<div class="form-field full">
+													<label>备注</label>
+													<textarea name="note" maxlength="500" placeholder="例如：提前预约、集合地点等">{item.note}</textarea>
+												</div>
+											</div>
+											<div class="form-actions">
+												<button class="btn btn-secondary btn-sm" type="button" data-action="edit-cancel" data-item-id={item.id}>取消</button>
+												<button class="btn btn-primary btn-sm" type="submit">保存修改</button>
+											</div>
+										</form>
+									</div>
+								);
+							})}
+						</div>
+					))}
+
+					{outsideItems.length > 0 && (
+						<div class="day-card">
+							<div class="day-head">
+								<h3>范围外行程项<span class="day-date">日期不在当前行程范围内，请编辑调整</span></h3>
+								<span class="badge badge-sand">{outsideItems.length} 项</span>
+							</div>
+							<ul class="day-items">
+								{outsideItems.map((item) => (
+									<li class="item-row">
+										<div class="item-time">{item.day_date}</div>
+										<div class="item-main">
+											<div class="item-title-line">
+												<span class="item-title">{item.title}</span>
+												<span class="badge badge-sand">{item.day_date}</span>
+											</div>
+											{item.note && <p class="item-note">{item.note}</p>}
+										</div>
+										<div class="item-side">
+											<div class="item-cost">{formatCents(item.cost_cents)}</div>
+										</div>
+									</li>
+								))}
+							</ul>
+						</div>
+					)}
+				</section>
+
+				<section class="card" style="margin-top: 22px;" aria-label="添加行程项">
+					<div class="section-title">
+						<h2>添加行程项</h2>
+					</div>
+					<form id="add-item-form" class="add-item-form" novalidate>
+						<div class="form-grid">
+							<div class="form-field">
+								<label for="add-day">日期<span class="required">*</span></label>
+								<select id="add-day" name="day_date" required>
+									{dayOptions.map((date, idx) => (
+										<option value={date}>第 {idx + 1} 天 · {date}</option>
+									))}
+								</select>
+							</div>
+							<div class="form-field">
+								<label for="add-start">开始时间</label>
+								<input id="add-start" name="start_time" type="time" />
+							</div>
+							<div class="form-field">
+								<label for="add-end">结束时间</label>
+								<input id="add-end" name="end_time" type="time" />
+							</div>
+							<div class="form-field">
+								<label for="add-attraction">景点</label>
+								<select id="add-attraction" name="attraction_id">
+									<option value="">未指定景点</option>
+									{ATTRACTIONS.map((a) => (
+										<option value={a.id}>{a.name}</option>
+									))}
+								</select>
+							</div>
+							<div class="form-field">
+								<label for="add-title">标题<span class="required">*</span></label>
+								<input id="add-title" name="title" type="text" maxlength="80" placeholder="例如：登岛参观甲午战争博物馆" required />
+							</div>
+							<div class="form-field">
+								<label for="add-cost">费用（元）</label>
+								<input id="add-cost" name="cost_yuan" type="number" min="0" step="0.01" value="0" />
+							</div>
+							<div class="form-field full">
+								<label for="add-note">备注</label>
+								<textarea id="add-note" name="note" maxlength="500" placeholder="可选：备注信息"></textarea>
+								<span class="form-hint">费用为您自行填写的预算，不是官方门票价。</span>
+							</div>
+						</div>
+						<div class="form-actions">
+							<button class="btn btn-primary" type="submit" id="add-submit">添加行程项</button>
+						</div>
+					</form>
+				</section>
+			</>
+		)
+	}
+</Layout>
+
+<script>
+	import { yuanToCents } from '../../../lib/format';
+	import '../../../client/qa-panel';
+
+	const tripId = Number(document.body.dataset.tripId ?? '0');
+	const alertBox = document.getElementById('item-alert') as HTMLDivElement | null;
+
+	function showAlert(message: string) {
+		if (!alertBox) return;
+		alertBox.textContent = message;
+		alertBox.hidden = false;
+		alertBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+	}
+
+	function hideAlert() {
+		if (!alertBox) return;
+		alertBox.hidden = true;
+		alertBox.textContent = '';
+	}
+
+	function currentTripId(): number {
+		const match = window.location.pathname.match(/^\/trips\/(\d+)/);
+		return match ? Number(match[1]) : tripId;
+	}
+
+	async function requestJson(url: string, method: string, body?: unknown) {
+		const response = await fetch(url, {
+			method,
+			headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+			body: body === undefined ? undefined : JSON.stringify(body),
+		});
+		let result: any = null;
+		try {
+			result = await response.json();
+		} catch {
+			result = null;
+		}
+		if (!response.ok || !result?.ok) {
+			throw new Error(result?.error?.message ?? '操作失败，请稍后重试');
+		}
+		return result.data;
+	}
+
+	// 添加行程项
+	const addForm = document.getElementById('add-item-form') as HTMLFormElement | null;
+	addForm?.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		hideAlert();
+		const data = new FormData(addForm);
+		const title = String(data.get('title') ?? '').trim();
+		const dayDate = String(data.get('day_date') ?? '');
+		const startTime = String(data.get('start_time') ?? '');
+		const endTime = String(data.get('end_time') ?? '');
+		const attractionId = String(data.get('attraction_id') ?? '');
+		const note = String(data.get('note') ?? '').trim();
+		const costRaw = String(data.get('cost_yuan') ?? '').trim() || '0';
+
+		if (!title) {
+			showAlert('行程项标题不能为空');
+			return;
+		}
+		if (!dayDate) {
+			showAlert('请选择行程项日期');
+			return;
+		}
+		if (startTime && endTime && endTime < startTime) {
+			showAlert('结束时间不能早于开始时间');
+			return;
+		}
+		const costCents = yuanToCents(costRaw);
+		if (costCents === null) {
+			showAlert('费用必须为非负金额，最多两位小数');
+			return;
+		}
+
+		const submitBtn = addForm.querySelector('button[type="submit"]') as HTMLButtonElement;
+		submitBtn.disabled = true;
+		submitBtn.textContent = '添加中…';
+		try {
+			await requestJson(`/api/trips/${currentTripId()}/items`, 'POST', {
+				day_date: dayDate,
+				start_time: startTime || null,
+				end_time: endTime || null,
+				attraction_id: attractionId || null,
+				title,
+				note,
+				cost_cents: costCents,
+			});
+			window.location.href = `/trips/${currentTripId()}?item_created=1`;
+		} catch (error) {
+			showAlert(error instanceof Error ? error.message : '添加失败，请稍后重试');
+		} finally {
+			submitBtn.disabled = false;
+			submitBtn.textContent = '添加行程项';
+		}
+	});
+
+	// 行程项编辑 / 删除
+	document.addEventListener('click', async (event) => {
+		const target = event.target as HTMLElement | null;
+		const button = target?.closest<HTMLButtonElement>('[data-action]');
+		if (!button) return;
+		const action = button.dataset.action;
+		const itemId = button.dataset.itemId;
+		if (!itemId) return;
+
+		if (action === 'edit-toggle') {
+			const panel = document.querySelector<HTMLElement>(`[data-edit-panel="${itemId}"]`);
+			if (!panel) return;
+			const willShow = panel.hidden;
+			document.querySelectorAll<HTMLElement>('[data-edit-panel]').forEach((el) => {
+				el.hidden = true;
+			});
+			panel.hidden = !willShow;
+			return;
+		}
+
+		if (action === 'edit-cancel') {
+			const panel = document.querySelector<HTMLElement>(`[data-edit-panel="${itemId}"]`);
+			if (panel) panel.hidden = true;
+			return;
+		}
+
+		if (action === 'delete-request') {
+			const confirmBox = document.querySelector<HTMLElement>(`[data-confirm-for="${itemId}"]`);
+			if (confirmBox) confirmBox.hidden = false;
+			return;
+		}
+
+		if (action === 'delete-cancel') {
+			const confirmBox = document.querySelector<HTMLElement>(`[data-confirm-for="${itemId}"]`);
+			if (confirmBox) confirmBox.hidden = true;
+			return;
+		}
+
+		if (action === 'delete-confirm') {
+			hideAlert();
+			button.disabled = true;
+			button.textContent = '删除中…';
+			try {
+				await requestJson(`/api/trips/${currentTripId()}/items/${itemId}`, 'DELETE');
+				window.location.href = `/trips/${currentTripId()}?item_deleted=1`;
+			} catch (error) {
+				button.disabled = false;
+				button.textContent = '确认删除';
+				showAlert(error instanceof Error ? error.message : '删除失败，请稍后重试');
+			}
+		}
+	});
+
+	document.addEventListener('submit', async (event) => {
+		const form = event.target as HTMLFormElement | null;
+		if (!form || !form.classList.contains('item-edit-form')) return;
+		event.preventDefault();
+		hideAlert();
+
+		const itemId = form.dataset.itemId;
+		if (!itemId) return;
+		const data = new FormData(form);
+		const title = String(data.get('title') ?? '').trim();
+		const dayDate = String(data.get('day_date') ?? '');
+		const startTime = String(data.get('start_time') ?? '');
+		const endTime = String(data.get('end_time') ?? '');
+		const attractionId = String(data.get('attraction_id') ?? '');
+		const note = String(data.get('note') ?? '').trim();
+		const costRaw = String(data.get('cost_yuan') ?? '').trim() || '0';
+
+		if (!title) {
+			showAlert('行程项标题不能为空');
+			return;
+		}
+		if (startTime && endTime && endTime < startTime) {
+			showAlert('结束时间不能早于开始时间');
+			return;
+		}
+		const costCents = yuanToCents(costRaw);
+		if (costCents === null) {
+			showAlert('费用必须为非负金额，最多两位小数');
+			return;
+		}
+
+		const submitBtn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+		submitBtn.disabled = true;
+		submitBtn.textContent = '保存中…';
+		try {
+			await requestJson(`/api/trips/${currentTripId()}/items/${itemId}`, 'PATCH', {
+				day_date: dayDate,
+				start_time: startTime || null,
+				end_time: endTime || null,
+				attraction_id: attractionId || null,
+				title,
+				note,
+				cost_cents: costCents,
+			});
+			window.location.href = `/trips/${currentTripId()}?item_updated=1`;
+		} catch (error) {
+			showAlert(error instanceof Error ? error.message : '保存失败，请稍后重试');
+			submitBtn.disabled = false;
+			submitBtn.textContent = '保存修改';
+		}
+	});
+</script>
+
+<style>
+	.add-item-form .form-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+</style>

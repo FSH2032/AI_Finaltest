@@ -1,0 +1,67 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { listTrips } from '../../lib/trips';
+import { countDays, formatCents } from '../../lib/format';
+
+const trips = listTrips();
+const deleted = Astro.url.searchParams.get('deleted') === '1';
+---
+
+<Layout title="行程列表" active="trips">
+	<div class="page-head">
+		<div>
+			<h1>行程列表</h1>
+			<p class="subtitle">共 {trips.length} 个行程，按出发日期从近到远展示。</p>
+		</div>
+		<div class="head-actions">
+			<a class="btn btn-primary" href="/trips/new">新建行程</a>
+		</div>
+	</div>
+
+	{deleted && <div class="alert alert-success" role="status">行程已删除，其下的行程项也已一并清除。</div>}
+
+	{
+		trips.length === 0 ? (
+			<div class="empty-state">
+				<div class="empty-illustration">🧭</div>
+				<h2>还没有任何行程</h2>
+				<p>从一次威海之旅开始吧。创建行程后，可以按天添加景点、时间与预算，随时回来查看。</p>
+				<a class="btn btn-primary" href="/trips/new">新建第一个行程</a>
+			</div>
+		) : (
+			<div class="trip-grid">
+				{trips.map((trip) => (
+					<article class="trip-card">
+						<div class="trip-card-head">
+							<h2>{trip.title}</h2>
+							<span class="badge badge-sand">{countDays(trip.start_date, trip.end_date)} 天</span>
+						</div>
+						<div class="trip-dates">
+							<span>{trip.start_date}</span>
+							<span>→</span>
+							<span>{trip.end_date}</span>
+						</div>
+						<div class="trip-metrics">
+							<div class="metric">
+								<span class="metric-label">行程预算</span>
+								<span class="metric-value">{formatCents(trip.budget_cents)}</span>
+							</div>
+							<div class="metric">
+								<span class="metric-label">费用合计（服务端）</span>
+								<span class="metric-value">{formatCents(trip.total_cost_cents)}</span>
+							</div>
+							<div class="metric">
+								<span class="metric-label">行程项</span>
+								<span class="metric-value">{trip.item_count} 项</span>
+							</div>
+						</div>
+						<div class="trip-card-actions">
+							<a class="btn btn-secondary btn-sm" href={`/trips/${trip.id}/edit`}>编辑</a>
+							<a class="btn btn-primary btn-sm" href={`/trips/${trip.id}`}>查看详情</a>
+						</div>
+					</article>
+				))}
+			</div>
+		)
+	}
+</Layout>

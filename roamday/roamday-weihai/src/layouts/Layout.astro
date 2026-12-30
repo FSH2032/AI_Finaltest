@@ -1,0 +1,40 @@
+---
+import '../styles/global.css';
+
+interface Props {
+	title: string;
+	active?: 'home' | 'trips' | 'new';
+}
+
+const { title, active } = Astro.props;
+---
+
+<!doctype html>
+<html lang="zh-CN">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="generator" content={Astro.generator} />
+		<meta name="description" content="漫游日记（威海）：规划威海行程、按天整理行程项、统计预算费用。" />
+		<title>{title} · 漫游日记（威海）</title>
+	</head>
+	<body>
+		<header class="site-header">
+			<div class="container header-inner">
+				<a class="brand" href="/">漫游日记<span>（威海）</span></a>
+				<nav class="nav" aria-label="主导航">
+					<a href="/" aria-current={active === 'home' ? 'page' : undefined}>首页</a>
+					<a href="/trips" aria-current={active === 'trips' ? 'page' : undefined}>行程列表</a>
+					<a href="/trips/new" aria-current={active === 'new' ? 'page' : undefined}>新建行程</a>
+				</nav>
+			</div>
+		</header>
+		<main class="container main">
+			<slot />
+		</main>
+		<footer class="site-footer">
+			<div class="container">漫游日记（威海） · 行程与预算管理 · 费用为个人填写的预算，非官方门票价</div>
+		</footer>
+	</body>
+</html>
